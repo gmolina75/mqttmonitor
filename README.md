@@ -25,6 +25,18 @@ python -m uvicorn app.main:app --reload
 
 Abre <http://localhost:8000>. La base de datos se crea en `data/monitor.db` por defecto. Cambia la ubicación con `DATABASE_PATH`.
 
+## Consola de comandos
+
+Con el servidor web ejecutándose, abre otra terminal en la carpeta del proyecto y ejecuta:
+
+```powershell
+python -m app.cli
+```
+
+Inicia sesión con la misma cuenta de la interfaz web; si es la primera vez, la consola permite crear el administrador. El menú permite gestionar perfiles, conectar y desconectar el broker, consultar estado y métricas, suscribirse, publicar y administrar usuarios. **Escuchar eventos** muestra mensajes, cambios de estado y errores en vivo; pulsa Ctrl+C para volver al menú. Las contraseñas se solicitan sin mostrarse y no se pasan como argumentos.
+
+La consola utiliza la misma API y conexión MQTT global que la web: conectar o desconectar afecta a ambas. Para otro servidor, usa `python -m app.cli --url https://monitor.example.com`. Utiliza HTTPS para conexiones remotas: las credenciales y la sesión viajan por esa conexión. El servidor debe estar ejecutándose antes de iniciar la consola.
+
 ## Docker Compose
 
 ```powershell
