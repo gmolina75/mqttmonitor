@@ -1,0 +1,15 @@
+services:
+  mqtt-monitor:
+    build: .
+    container_name: mosquitto-mqtt-monitor
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_PATH: /data/monitor.db
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    volumes:
+      - mqtt-monitor-data:/data
+    restart: unless-stopped
+
+volumes:
+  mqtt-monitor-data:

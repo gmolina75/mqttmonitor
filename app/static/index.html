@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1120">
+  <title>Mosquitto Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=20261201-tls">
+</head>
+<body>
+  <section id="auth-screen" class="auth-screen" hidden>
+    <div class="auth-card">
+      <a class="brand auth-brand" href="/" aria-label="Mosquitto Monitor">
+        <span class="brand-mark">m</span>
+        <span><strong>mosquitto</strong><small>MONITOR</small></span>
+      </a>
+      <p class="eyebrow" id="auth-eyebrow">ACCESO PROTEGIDO</p>
+      <h1 id="auth-title">Iniciar sesión</h1>
+      <p id="auth-description" class="auth-description">Ingresa con tu cuenta para abrir el monitor MQTT.</p>
+      <form id="auth-form">
+        <label>Usuario<input id="auth-username" autocomplete="username" minlength="3" maxlength="64" required></label>
+        <label>Contraseña<input id="auth-password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required></label>
+        <p id="password-hint" class="auth-password-hint" hidden>Usa al menos 12 caracteres. Esta será la contraseña del primer administrador.</p>
+        <button id="auth-submit" class="button button-primary auth-submit" type="submit">Iniciar sesión</button>
+      </form>
+      <p class="auth-security-note">Las cuentas y sesiones se guardan en la base local. Las contraseñas se protegen con un hash criptográfico.</p>
+    </div>
+  </section>
+  <div class="app-shell" id="app-screen" hidden>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Mosquitto Monitor inicio">
+        <span class="brand-mark">m</span>
+        <span><strong>mosquitto</strong><small>MONITOR</small></span>
+      </a>
+      <div class="top-actions">
+        <label class="profile-picker">
+          <span>PERFIL</span>
+          <select id="profile-select"><option value="">Seleccionar perfil</option></select>
+        </label>
+        <button id="saved-connect" class="button button-muted" disabled>Conectar perfil</button>
+        <button id="connection-open" class="button button-primary">Configurar conexión</button>
+        <button id="disconnect-button" class="button button-muted" disabled>Desconectar</button>
+        <button id="users-open" class="button button-muted" hidden>Usuarios</button>
+        <span id="current-user" class="current-user"></span>
+        <button id="logout-button" class="button button-muted">Salir</button>
+        <span id="status-pill" class="status-pill status-disconnected"><i></i><span>Desconectado</span></span>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div>
+          <p class="eyebrow">CENTRO DE OPERACIONES MQTT</p>
+          <h1>Monitor en tiempo real</h1>
+          <p class="subtitle">Telemetría del broker y actividad de tus tópicos, en un solo lugar. Compatible con MQTT 3.1.1 y 5.</p>
+        </div>
+        <span id="broker-address" class="broker-address">Sin broker conectado</span>
+      </section>
+
+      <section class="kpi-grid" aria-label="Métricas del broker">
+        <article class="kpi-card"><div class="kpi-label"><span>UPTIME</span><span class="kpi-icon">◷</span></div><strong id="metric-uptime">—</strong><small>Tiempo activo del broker</small></article>
+        <article class="kpi-card"><div class="kpi-label"><span>CLIENTES CONECTADOS</span><span class="kpi-icon">◎</span></div><strong id="metric-clients">—</strong><small>Sesiones MQTT activas</small></article>
+        <article class="kpi-card"><div class="kpi-label"><span>MENSAJES RECIBIDOS</span><span class="kpi-icon">↓</span></div><strong id="metric-received">—</strong><small>Total desde el inicio</small></article>
+        <article class="kpi-card"><div class="kpi-label"><span>MENSAJES ENVIADOS</span><span class="kpi-icon">↑</span></div><strong id="metric-sent">—</strong><small>Total desde el inicio</small></article>
+      </section>
+      <div id="connection-error" class="sys-notice" role="alert" hidden></div>
+      <div id="sys-notice" class="sys-notice" hidden>Métricas $SYS no disponibles o acceso denegado.</div>
+
+      <section class="workspace">
+        <aside class="sidebar panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">FILTRO DE TRÁFICO</p><h2>Suscripciones</h2></div>
+            <span id="subscription-count" class="count-badge">0</span>
+          </div>
+          <form id="subscribe-form" class="subscribe-form">
+            <label for="topic-input">Tópico o wildcard</label>
+            <div class="input-with-button"><input id="topic-input" placeholder="sensores/+/temperatura" required><button aria-label="Suscribir" title="Suscribir" type="submit">+</button></div>
+            <label for="subscribe-qos">Calidad de servicio</label>
+            <select id="subscribe-qos"><option value="0">QoS 0 · como máximo una vez</option><option value="1">QoS 1 · al menos una vez</option><option value="2">QoS 2 · exactamente una vez</option></select>
+          </form>
+          <div id="subscriptions" class="subscription-list">
+            <p class="empty-note">Conéctate y agrega un tópico para comenzar.</p>
+          </div>
+          <div class="sidebar-footer"><span class="live-dot"></span> STREAM EN VIVO <span id="stream-state">ESPERANDO CONEXIÓN</span></div>
+        </aside>
+
+        <section class="console panel">
+          <div class="panel-heading console-heading">
+            <div><p class="eyebrow">TRÁFICO DEL BROKER</p><h2>Consola de mensajes</h2></div>
+            <div class="console-tools">
+              <label class="search-box"><span>⌕</span><input id="message-filter" type="search" placeholder="Filtrar por tópico o payload"></label>
+              <button id="pause-button" class="button button-muted" aria-pressed="false">Pausar scroll</button>
+              <button id="clear-button" class="button button-muted">Limpiar</button>
+            </div>
+          </div>
+          <div class="message-columns"><span>HORA</span><span>TÓPICO / QoS</span><span>PAYLOAD</span><span></span></div>
+          <div id="message-list" class="message-list" aria-live="polite">
+            <div id="console-empty" class="console-empty"><span class="empty-orbit">⌁</span><strong>Esperando mensajes</strong><p>Los mensajes MQTT aparecerán aquí en tiempo real.</p></div>
+          </div>
+          <div class="console-footer"><span><span class="live-dot"></span> <b id="message-count">0</b> mensajes en buffer</span><span>Se conservan los últimos 500</span></div>
+        </section>
+      </section>
+
+      <details class="publisher panel">
+        <summary><span><span class="publish-icon">↗</span> Publicador rápido</span><span class="summary-hint">Enviar un mensaje de prueba al broker</span></summary>
+        <form id="publish-form" class="publish-form">
+          <label>Tópico<input id="publish-topic" placeholder="dispositivo/comando" required></label>
+          <label class="payload-field">Payload<textarea id="publish-payload" rows="2" placeholder='{"comando":"reiniciar"}' required></textarea></label>
+          <label>QoS<select id="publish-qos"><option>0</option><option>1</option><option>2</option></select></label>
+          <label class="retain-choice"><input id="publish-retain" type="checkbox"> Retain</label>
+          <button class="button button-primary" type="submit">Publicar mensaje</button>
+        </form>
+      </details>
+      <footer class="page-footer"><span>Compatible con brokers MQTT, incluido Mosquitto</span><span id="broker-version">Versión —</span></footer>
+    </main>
+  </div>
+
+  <dialog id="connection-dialog" class="connection-dialog">
+    <form id="connection-form" method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow">CONFIGURACIÓN MQTT</p><h2>Conectar a un broker</h2></div><button id="dialog-close" class="icon-button" type="button" aria-label="Cerrar">×</button></div>
+      <div class="form-grid">
+        <label class="full-field">Host o dirección IP<input id="host" placeholder="broker.local" required></label>
+        <label>Puerto<input id="port" type="number" min="1" max="65535" value="1883" required></label>
+        <label>ID de cliente<input id="client-id" required></label>
+        <label>Versión MQTT<select id="protocol-version"><option value="3.1.1">MQTT 3.1.1</option><option value="5.0">MQTT 5.0</option></select></label>
+        <label>Usuario (opcional)<input id="username" autocomplete="username"></label>
+        <label>Contraseña (opcional)<input id="password" type="password" autocomplete="current-password"></label>
+        <label class="check-field full-field"><input id="use-tls" type="checkbox"> Usar TLS / SSL</label>
+        <label class="check-field full-field tls-option"><input id="tls-insecure" type="checkbox" disabled> Omitir verificación del certificado (solo con TLS)</label>
+        <label class="check-field full-field"><input id="subscribe-sys" type="checkbox" checked> Suscribirse automáticamente a métricas $SYS</label>
+        <label class="full-field profile-name-field">Nombre del perfil para guardar<input id="profile-name" placeholder="Broker de producción"></label>
+      </div>
+      <p class="dialog-help">Las métricas $SYS dependen del broker y sus permisos. Las contraseñas no se muestran en la API ni en la interfaz. Desactiva la verificación TLS solo en brokers con certificados propios.</p>
+      <p id="connection-feedback" class="connection-feedback" role="status" aria-live="polite" hidden></p>
+      <div class="dialog-actions"><button id="save-profile" class="button button-muted" type="button">Guardar perfil</button><button class="button button-primary" type="submit">Conectar</button></div>
+    </form>
+  </dialog>
+  <dialog id="users-dialog" class="connection-dialog users-dialog">
+    <div class="dialog-heading"><div><p class="eyebrow">ADMINISTRACIÓN</p><h2>Usuarios</h2></div><button id="users-close" class="icon-button" type="button" aria-label="Cerrar">×</button></div>
+    <div id="users-list" class="users-list"></div>
+    <form id="user-create-form" class="user-create-form">
+      <h3>Agregar usuario</h3>
+      <div class="user-create-fields">
+        <label>Usuario<input id="new-username" minlength="3" maxlength="64" autocomplete="off" required></label>
+        <label>Contraseña (mínimo 12 caracteres)<input id="new-password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+        <label>Rol<select id="new-role"><option value="user">Usuario</option><option value="admin">Administrador</option></select></label>
+      </div>
+      <button class="button button-primary" type="submit">Crear cuenta</button>
+    </form>
+  </dialog>
+  <div id="toast-region" class="toast-region" aria-live="assertive"></div>
+  <script src="/static/app.js?v=20261201-tls" defer></script>
+</body>
+</html>
