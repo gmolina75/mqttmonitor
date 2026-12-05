@@ -2,6 +2,8 @@
 
 Consola web para brokers MQTT, incluido Eclipse Mosquitto. Admite MQTT 3.1.1 y 5.0 por TCP/TLS, métricas `$SYS` cuando el broker las ofrece, suscripciones en vivo, publicación y perfiles guardados localmente en SQLite.
 
+Página del proyecto: <https://gmolina75.github.io/mqttmonitor/>.
+
 ## Requisitos
 
 - Python 3.11 o superior
